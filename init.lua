@@ -118,6 +118,16 @@ vim.schedule(function()
   vim.o.clipboard = 'unnamedplus'
 end)
 
+-- [Tab width config and Relative number lines]
+-- Set tab width to 2 spaces
+vim.opt.tabstop = 2 -- number of visual spaces per TAB
+vim.opt.shiftwidth = 2 -- number of spaces to use for each step of (auto)indent
+vim.opt.expandtab = true -- convert tabs to spaces
+
+-- Enable relative line numbers
+vim.opt.number = true -- show absolute number on the current line
+vim.opt.relativenumber = true -- show relative numbers on other lines
+
 -- Enable break indent
 vim.o.breakindent = true
 
@@ -198,6 +208,67 @@ vim.keymap.set('n', '<C-h>', '<C-w><C-h>', { desc = 'Move focus to the left wind
 vim.keymap.set('n', '<C-l>', '<C-w><C-l>', { desc = 'Move focus to the right window' })
 vim.keymap.set('n', '<C-j>', '<C-w><C-j>', { desc = 'Move focus to the lower window' })
 vim.keymap.set('n', '<C-k>', '<C-w><C-k>', { desc = 'Move focus to the upper window' })
+
+-- [pShr] This are my custom keymaps
+vim.keymap.set('n', 'gd', '<cmd>Telescope lsp_definitions theme=dropdown<cr>', { desc = 'LSP: Go to definition (Telescope)' })
+vim.keymap.set('n', ';', ':', { desc = 'CMD enter command mode' })
+-- disable the below one becasue it causes delay on j
+-- vim.keymap.set('i', 'jk', '<ESC>')
+vim.keymap.set('n', '<leader><space>', '<cmd>Telescope find_files<CR>')
+vim.keymap.set('n', '<C-p>', '<cmd>Telescope oldfiles<CR>')
+vim.keymap.set('n', '<D-j>', ':m .+1<CR>==')
+vim.keymap.set('t', '<Esc>', [[<C-\><C-n>]])
+vim.keymap.set('n', '<leader>gn', '<cmd>Neogit<CR>', opts)
+
+vim.keymap.set('n', '<D-k>', ':m .-2<CR>==')
+vim.keymap.set('v', '<D-j>', ":m '>+1<CR>gv=gv")
+vim.keymap.set('v', '<D-k>', ":m '<-2<CR>gv=gv")
+
+vim.keymap.set('n', '<D-p>', '<cmd>Telescope find_files<CR>')
+vim.keymap.set('n', '<leader>ss', '<cmd>Telescope lsp_document_symbols<CR>', { desc = 'LSP Symbols', noremap = true, silent = true, nowait = true })
+vim.keymap.set('n', '<leader>l', '<cmd>Lazy<CR>', { desc = 'Open Lazy.nvim' })
+vim.keymap.set('n', ';', ';')
+
+-- nvim blame visualizer
+vim.keymap.set('n', '<leader>b', '<cmd>BlameToggle<CR>', { desc = 'BlameToggle' })
+
+-- nvim tab cycling
+vim.keymap.set('n', '<Tab>', '<cmd>BufferLineCycleNext<CR>', { silent = true })
+vim.keymap.set('n', '<S-Tab>', '<cmd>BufferLineCyclePrev<CR>', { silent = true })
+
+-- nvim fileupdate
+vim.keymap.set('n', '<leader>ft', '<cmd>checktime<CR>', { desc = 'File Update w/ Time' })
+
+-- nvim | origin staging diff
+vim.keymap.set('n', '<leader>dd', function()
+  local file = vim.fn.expand '%' -- current buffer file path
+  if file == '' then
+    vim.notify('No file associated with buffer', vim.log.levels.ERROR)
+    return
+  end
+  local cmd = string.format('git diff origin/staging -- %s | delta', vim.fn.shellescape(file))
+  vim.cmd 'tabnew' -- open output in new tab
+  vim.cmd('terminal ' .. cmd)
+  vim.cmd 'startinsert' -- auto enter terminal mode
+end, { desc = 'Git diff current file vs origin/staging' })
+
+-- nvim | origin staging diff (in browser)
+--https://bitbucket.org/snaptrude/snaptrudereact/src/11153b04260ab30ef5fa013167b006671079bb33/src/app/snaptrude/libs/<fileName.ext>?at=staging
+vim.keymap.set('n', '<leader>db', function()
+  local file = vim.fn.expand '%' -- current buffer file path
+  if file == '' then
+    vim.notify('No file associated with buffer', vim.log.levels.ERROR)
+    return
+  end
+  local url = string.format('https://bitbucket.org/snaptrude/snaptrudereact/src/staging/%s', file)
+  vim.fn.jobstart({ 'open', url }, { detach = true })
+  vim.notify('Opened in Bitbucket: ' .. url)
+end, { desc = 'Open current file on origin/staging in Bitbucket' })
+
+-- lsp-rename
+vim.keymap.set('n', '<leader>ra', vim.lsp.buf.rename, { desc = 'LSP: Rename' })
+
+-- disabled keybinds
 
 -- NOTE: Some terminals have colliding keymaps or are not able to send distinct keycodes
 -- vim.keymap.set("n", "<C-S-h>", "<C-w>H", { desc = "Move window to the left" })
@@ -379,7 +450,7 @@ require('lazy').setup({
       { 'nvim-telescope/telescope-ui-select.nvim' },
 
       -- Useful for getting pretty icons, but requires a Nerd Font.
-      { 'nvim-tree/nvim-web-devicons', enabled = vim.g.have_nerd_font },
+      { 'nvim-tree/nvim-web-devicons', enabled = true },
     },
     config = function()
       -- Telescope is a fuzzy finder that comes with a lot of different things that
@@ -412,10 +483,43 @@ require('lazy').setup({
         --     i = { ['<c-enter>'] = 'to_fuzzy_refine' },
         --   },
         -- },
-        -- pickers = {}
+        defaults = {
+          path_display = { 'smart' },
+        },
+        pickers = {
+          find_files = { find_command = { 'rg', '--files', '--sortr=modified' } },
+          diagnostics = {
+            layout_strategy = 'vertical',
+            theme = 'ivy', -- or dropdown / cursor
+            previewer = true,
+            layout_config = {
+              width = 0.85,
+              height = 0.8,
+            },
+          },
+        },
         extensions = {
           ['ui-select'] = {
             require('telescope.themes').get_dropdown(),
+          },
+        },
+      }
+
+      require('neo-tree').setup {
+        filesystem = {
+          filtered_items = {
+            visible = true,
+          },
+          window = {
+            width = 40,
+            mappings = {
+              ['Y'] = function(state)
+                local node = state.tree:get_node()
+                local filepath = node:get_id()
+                vim.fn.setreg('+', filepath)
+                vim.notify('Copied: ' .. filepath)
+              end,
+            },
           },
         },
       }
@@ -429,10 +533,10 @@ require('lazy').setup({
       vim.keymap.set('n', '<leader>sh', builtin.help_tags, { desc = '[S]earch [H]elp' })
       vim.keymap.set('n', '<leader>sk', builtin.keymaps, { desc = '[S]earch [K]eymaps' })
       vim.keymap.set('n', '<leader>sf', builtin.find_files, { desc = '[S]earch [F]iles' })
-      vim.keymap.set('n', '<leader>ss', builtin.builtin, { desc = '[S]earch [S]elect Telescope' })
+      -- vim.keymap.set('n', '<leader>ss', builtin.builtin, { desc = '[S]earch [S]elect Telescope' }) ---> Do not use this, we prefer <leader>ss
       vim.keymap.set('n', '<leader>sw', builtin.grep_string, { desc = '[S]earch current [W]ord' })
-      vim.keymap.set('n', '<leader>sg', builtin.live_grep, { desc = '[S]earch by [G]rep' })
-      vim.keymap.set('n', '<leader>sd', builtin.diagnostics, { desc = '[S]earch [D]iagnostics' })
+      vim.keymap.set('n', '<leader>fw', builtin.live_grep, { desc = '[S]earch by [G]rep' })
+      vim.keymap.set('n', '<leader>ds', builtin.diagnostics, { desc = '[S]earch [D]iagnostics' })
       vim.keymap.set('n', '<leader>sr', builtin.resume, { desc = '[S]earch [R]esume' })
       vim.keymap.set('n', '<leader>s.', builtin.oldfiles, { desc = '[S]earch Recent Files ("." for repeat)' })
       vim.keymap.set('n', '<leader><leader>', builtin.buffers, { desc = '[ ] Find existing buffers' })
@@ -446,7 +550,6 @@ require('lazy').setup({
         })
       end, { desc = '[/] Fuzzily search in current buffer' })
 
-      -- It's also possible to pass additional configuration options.
       --  See `:help telescope.builtin.live_grep()` for information about particular keys
       vim.keymap.set('n', '<leader>s/', function()
         builtin.live_grep {
@@ -742,12 +845,18 @@ require('lazy').setup({
     cmd = { 'ConformInfo' },
     keys = {
       {
-        '<leader>f',
+        '<leader>fm',
         function()
-          require('conform').format { async = true, lsp_format = 'fallback' }
+          local pos = vim.api.nvim_win_get_cursor(0)
+          pcall(vim.cmd, 'undojoin')
+          require('conform').format {
+            async = false,
+            lsp_fallback = true,
+          }
+          vim.api.nvim_win_set_cursor(0, pos)
         end,
         mode = '',
-        desc = '[F]ormat buffer',
+        desc = '[F]ormat buffer (single undo)',
       },
     },
     opts = {
@@ -756,7 +865,7 @@ require('lazy').setup({
         -- Disable "format_on_save lsp_fallback" for languages that don't
         -- have a well standardized coding style. You can add additional
         -- languages here or re-enable it for the disabled ones.
-        local disable_filetypes = { c = true, cpp = true }
+        local disable_filetypes = { c = true, cpp = true, typescript = true, javascript = true, typescriptreact = true, javascriptreact = true }
         if disable_filetypes[vim.bo[bufnr].filetype] then
           return nil
         else
@@ -809,6 +918,7 @@ require('lazy').setup({
         opts = {},
       },
       'folke/lazydev.nvim',
+      'Exafunction/codeium.nvim',
     },
     --- @module 'blink.cmp'
     --- @type blink.cmp.Config
@@ -837,6 +947,13 @@ require('lazy').setup({
         -- See :h blink-cmp-config-keymap for defining your own keymap
         preset = 'default',
 
+        -- Set Shift+tab as default confirmation keybind
+        ['<S-Tab>'] = {
+          function(cmp)
+            cmp.accept { select = true }
+          end,
+        },
+
         -- For more advanced Luasnip keymaps (e.g. selecting choice nodes, expansion) see:
         --    https://github.com/L3MON4D3/LuaSnip?tab=readme-ov-file#keymaps
       },
@@ -857,6 +974,7 @@ require('lazy').setup({
         default = { 'lsp', 'path', 'snippets', 'lazydev' },
         providers = {
           lazydev = { module = 'lazydev.integrations.blink', score_offset = 100 },
+          codeium = { name = 'Codeium', module = 'codeium.blink', async = true },
         },
       },
 
@@ -881,21 +999,21 @@ require('lazy').setup({
     -- change the command in the config to whatever the name of that colorscheme is.
     --
     -- If you want to see what colorschemes are already installed, you can use `:Telescope colorscheme`.
-    'folke/tokyonight.nvim',
-    priority = 1000, -- Make sure to load this before all the other start plugins.
-    config = function()
-      ---@diagnostic disable-next-line: missing-fields
-      require('tokyonight').setup {
-        styles = {
-          comments = { italic = false }, -- Disable italics in comments
-        },
-      }
-
-      -- Load the colorscheme here.
-      -- Like many other themes, this one has different styles, and you could load
-      -- any other, such as 'tokyonight-storm', 'tokyonight-moon', or 'tokyonight-day'.
-      vim.cmd.colorscheme 'tokyonight-night'
-    end,
+    -- 'folke/tokyonight.nvim',
+    -- priority = 1000, -- Make sure to load this before all the other start plugins.
+    -- config = function()
+    --   ---@diagnostic disable-next-line: missing-fields
+    --   require('tokyonight').setup {
+    --     styles = {
+    --       comments = { italic = false }, -- Disable italics in comments
+    --     },
+    --   }
+    --
+    --   -- Load the colorscheme here.
+    --   -- Like many other themes, this one has different styles, and you could load
+    --   -- any other, such as 'tokyonight-storm', 'tokyonight-moon', or 'tokyonight-day'.
+    --   -- vim.cmd.colorscheme 'tokyonight-night'
+    -- end,
   },
 
   -- Highlight todo, notes, etc in comments
@@ -926,6 +1044,24 @@ require('lazy').setup({
       -- set use_icons to true if you have a Nerd Font
       statusline.setup { use_icons = vim.g.have_nerd_font }
 
+      -- change status line color modes | NOTE: fg and bg fields are inverted
+      -- vim.api.nvim_set_hl(0, 'MiniStatuslineModeInsert', { fg = '#1e202a', bg = '#81a1bf', bold = false })
+      -- vim.api.nvim_set_hl(0, 'MiniStatuslineModeCommand', { fg = '#fdfcfc', bg = '#1a1b22', bold = false })
+
+      -- for disabling BOLD in modes section
+      -- for _, group in ipairs {
+      --   'MiniStatuslineModeNormal',
+      --   'MiniStatuslineModeInsert',
+      --   'MiniStatuslineModeVisual',
+      --   'MiniStatuslineModeReplace',
+      --   'MiniStatuslineModeCommand',
+      --   'MiniStatuslineModeOther',
+      -- } do
+      --   local existing = vim.api.nvim_get_hl(0, { name = group })
+      --   existing.bold = false
+      --   vim.api.nvim_set_hl(0, group, existing)
+      -- end
+
       -- You can configure sections in the statusline by overriding their
       -- default behavior. For example, here we set the section for
       -- cursor location to LINE:COLUMN
@@ -954,7 +1090,10 @@ require('lazy').setup({
         --  the list of additional_vim_regex_highlighting and disabled languages for indent.
         additional_vim_regex_highlighting = { 'ruby' },
       },
-      indent = { enable = true, disable = { 'ruby' } },
+      indent = {
+        enable = true,
+        disable = { 'ruby', 'javascript', 'typescript', 'python' },
+      },
     },
     -- There are additional nvim-treesitter modules that you can use to interact
     -- with nvim-treesitter. You should go explore a few and see what interests you:
@@ -977,14 +1116,14 @@ require('lazy').setup({
   -- require 'kickstart.plugins.indent_line',
   -- require 'kickstart.plugins.lint',
   -- require 'kickstart.plugins.autopairs',
-  -- require 'kickstart.plugins.neo-tree',
+  require 'kickstart.plugins.neo-tree',
   -- require 'kickstart.plugins.gitsigns', -- adds gitsigns recommend keymaps
 
   -- NOTE: The import below can automatically add your own plugins, configuration, etc from `lua/custom/plugins/*.lua`
   --    This is the easiest way to modularize your config.
   --
   --  Uncomment the following line and add your plugins to `lua/custom/plugins/*.lua` to get going.
-  -- { import = 'custom.plugins' },
+  { import = 'custom.plugins' },
   --
   -- For additional information with loading, sourcing and examples see `:help lazy.nvim-🔌-plugin-spec`
   -- Or use telescope!
